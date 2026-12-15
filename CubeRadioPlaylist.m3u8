@@ -140,6 +140,8 @@ http://stream.rcs.revma.com/h77wwp48kxcwv
 http://r1.comcities.com/proxy/nrlhjdev/stream
 #EXTINF:-1 , Christmas Radio 2026
 http://edg1-iad-gold.streamguys1.com/christmasradio?platform=website&aw_0_req.userConsentV2=
+#EXTINF:-1 , Christmas Hits Radio
+http://stream06.dotpoint.nl:8006/stream
 #EXTINF:-1 gain="5", Christmas Music
 http://d1qg6pckcqcdk0.cloudfront.net/xmas/presleyelvis_marthastewartlivi_11bluechristmas.m4a
 #EXTINF:-1 gain="1", Christmas Songs for Kids

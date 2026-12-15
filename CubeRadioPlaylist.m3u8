@@ -142,6 +142,8 @@ http://r1.comcities.com/proxy/nrlhjdev/stream
 http://edg1-iad-gold.streamguys1.com/christmasradio?platform=website&aw_0_req.userConsentV2=
 #EXTINF:-1 gain="5", Christmas Music
 http://d1qg6pckcqcdk0.cloudfront.net/xmas/presleyelvis_marthastewartlivi_11bluechristmas.m4a
+#EXTINF:-1 gain="1", Christmas Songs for Kids
+http://d1qg6pckcqcdk0.cloudfront.net/xmas/ivesburl_rudolphtherednose_08ahollyjollychrist.m4a
 #EXTINF:-1 gain="1", Christmas Oldies
 http://d1qg6pckcqcdk0.cloudfront.net/xmas/autrygene_childrenschrist_06_herecomessantaclaus.m4a
 

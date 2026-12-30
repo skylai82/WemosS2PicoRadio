@@ -6,7 +6,7 @@ name: Build OTA firmware
 on:
   push:
     paths:
-      - "CubeRadioPlaylist.ino"
+      - "**/CubeRadioPlaylist.ino"
       - "**/u8g2_font.h"
       - ".github/workflows/build-ota.yml"
   workflow_dispatch:
@@ -52,8 +52,12 @@ jobs:
         run: |
           # Arduino 要求 草图文件夹名 = .ino 文件名
           mkdir -p sketch/CubeRadioPlaylist
-          cp CubeRadioPlaylist.ino sketch/CubeRadioPlaylist/
-          FONT=$(find . -name u8g2_font.h -not -path "./sketch/*" | head -1)
+          INO_FILE=$(find . -maxdepth 4 -name "CubeRadioPlaylist.ino" -not -path "./sketch/*" -not -path "./out/*" | head -n 1)
+          test -n "$INO_FILE" || { echo "找不到 CubeRadioPlaylist.ino，当前目录内容如下："; ls -la; exit 1; }
+          echo "Using sketch: $INO_FILE"
+          cp "$INO_FILE" sketch/CubeRadioPlaylist/
+
+          FONT=$(find . -name u8g2_font.h -not -path "./sketch/*" -not -path "./out/*" | head -1)
           test -n "$FONT" || { echo "找不到 u8g2_font.h,请把它放进仓库"; exit 1; }
           echo "Using font header: $FONT"
           cp "$FONT" sketch/CubeRadioPlaylist/
@@ -79,7 +83,22 @@ jobs:
           git add CubeRadioPlaylist.ino.bin
           if git diff --cached --quiet; then
             echo "bin 没有变化"
-          else
-            git commit -m "Build OTA bin [skip ci]"
-            git push
+            exit 0
           fi
+          git commit -m "Build OTA bin [skip ci]"
+
+          BRANCH="${GITHUB_REF#refs/heads/}"
+          test -n "$BRANCH" || BRANCH=$(git rev-parse --abbrev-ref HEAD)
+
+          for attempt in 1 2 3; do
+            git pull --rebase --autostash origin "$BRANCH"
+            if git push origin "HEAD:$BRANCH"; then
+              echo "推送成功"
+              exit 0
+            fi
+            echo "推送冲突，准备重试 ($attempt/3)..."
+            sleep 2
+          done
+
+          echo "多次 rebase 后仍推送失败，请检查分支保护规则或冲突文件"
+          exit 1

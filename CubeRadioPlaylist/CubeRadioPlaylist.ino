@@ -1825,7 +1825,7 @@ void setup() {
 
   // 开机欢迎语(Google TTS)。加了 8 秒超时:内存紧张或网络卡住时不会一直卡在这里
   Serial.printf("Before welcome TTS: free %u, max block %u\n", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
-  bool ttsOK = audio.connecttospeech("Welcome Using Very Cube Internet Radio", "en");
+  bool ttsOK = audio.connecttospeech("Welcome Using Sky Lai Internet Radio", "en");
   Serial.printf("TTS connect: %s\n", ttsOK ? "OK" : "FAILED");
   unsigned long ttsStart = millis();
   while (ttsOK && audio.isRunning() && millis() - ttsStart < 8000) {

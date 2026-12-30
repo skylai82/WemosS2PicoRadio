@@ -1,0 +1,85 @@
+# 放到仓库的 .github/workflows/build-ota.yml
+# 作用: CubeRadioPlaylist.ino 一更新(或在 Actions 页面手动点 Run workflow),
+#       自动编译成 OTA 用的 CubeRadioPlaylist.ino.bin,并提交回仓库根目录。
+name: Build OTA firmware
+
+on:
+  push:
+    paths:
+      - "CubeRadioPlaylist.ino"
+      - "**/u8g2_font.h"
+      - ".github/workflows/build-ota.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-ota
+  cancel-in-progress: true
+
+env:
+  ESP32_CORE: "3.0.0"                    # 要和你本机 Arduino IDE 的 esp32 板卡包版本一致
+  AUDIO_LIB_COMMIT: "fd5d4f9"            # ESP32-audioI2S v3.0.13(这个版本没有打 tag,所以用 commit)
+  # 板子选 "ESP32S2 Dev Module": PSRAM 开、Rainmaker 分区、USB CDC 开、Core Debug None、4MB flash
+  FQBN: "esp32:esp32:esp32s2:PSRAM=enabled,PartitionScheme=rainmaker,CDCOnBoot=cdc,DebugLevel=none,FlashSize=4M"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: arduino/setup-arduino-cli@v2
+
+      - name: Install ESP32 core and libraries
+        run: |
+          arduino-cli config init
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32@${ESP32_CORE} --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli lib install "U8g2" "Adafruit AHTX0" "Adafruit BusIO"
+
+          # ESP32-audioI2S 不在官方库列表里,从 GitHub 取指定版本
+          git clone https://github.com/schreibfaul1/ESP32-audioI2S.git "$HOME/Arduino/libraries/ESP32-audioI2S"
+          git -C "$HOME/Arduino/libraries/ESP32-audioI2S" checkout "$AUDIO_LIB_COMMIT"
+
+          # 你改过的 Audio.cpp: dma_desc_num 32 -> 8(省内部 RAM,声音更顺)
+          sed -i 's/dma_desc_num  = 32;/dma_desc_num  = 8;/' "$HOME/Arduino/libraries/ESP32-audioI2S/src/Audio.cpp"
+          grep -n "dma_desc_num" "$HOME/Arduino/libraries/ESP32-audioI2S/src/Audio.cpp"
+          grep -q "dma_desc_num  = 8;" "$HOME/Arduino/libraries/ESP32-audioI2S/src/Audio.cpp"
+
+      - name: Prepare sketch folder
+        run: |
+          # Arduino 要求 草图文件夹名 = .ino 文件名
+          mkdir -p sketch/CubeRadioPlaylist
+          cp CubeRadioPlaylist.ino sketch/CubeRadioPlaylist/
+          FONT=$(find . -name u8g2_font.h -not -path "./sketch/*" | head -1)
+          test -n "$FONT" || { echo "找不到 u8g2_font.h,请把它放进仓库"; exit 1; }
+          echo "Using font header: $FONT"
+          cp "$FONT" sketch/CubeRadioPlaylist/
+
+      - name: Compile
+        run: |
+          arduino-cli compile --fqbn "$FQBN" --output-dir out sketch/CubeRadioPlaylist
+          ls -la out
+
+      - name: Upload build files (备份,可在 Actions 页面下载)
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware
+          path: |
+            out/CubeRadioPlaylist.ino.bin
+            out/CubeRadioPlaylist.ino.merged.bin
+
+      - name: Commit OTA bin to repo
+        run: |
+          cp out/CubeRadioPlaylist.ino.bin ./CubeRadioPlaylist.ino.bin
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add CubeRadioPlaylist.ino.bin
+          if git diff --cached --quiet; then
+            echo "bin 没有变化"
+          else
+            git commit -m "Build OTA bin [skip ci]"
+            git push
+          fi
